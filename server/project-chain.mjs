@@ -66,6 +66,7 @@ export async function projectChain(request, address, fetchRpc = fetch, pinnedBlo
         dueAt: Number(due),
         state: BigInt(amount) === 0n ? 'Unscheduled' : paymentStates[Number(state)],
         certified: BigInt(certificate) !== 0n,
+        certificate,
         instruction,
         approvedVersion: BigInt(approvedVersion).toString(),
         expiry: Number(expiry),

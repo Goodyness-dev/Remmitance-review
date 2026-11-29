@@ -7,6 +7,7 @@ export const initialScenario = {
   approved,
   outgoing: approved,
   events: [],
+  snapshots: [],
   alert: null,
   notifications: null,
 };
@@ -14,6 +15,10 @@ export const initialScenario = {
 export function transition(state, action) {
   const record = (phase, title, fields = {}) => ({
     ...state, ...fields, phase, events: [...state.events, title],
+    snapshots: [...state.snapshots, {
+      phase, approved: state.approved, outgoing: state.outgoing, version: state.version,
+      notifications: state.notifications, alert: state.alert, reason: state.reason, ...fields,
+    }],
   });
   switch (action) {
     case 'swap':
@@ -43,7 +48,9 @@ export function transition(state, action) {
       break;
     case 'request':
       if (state.phase === 'held') {
-        return record('requested', 'Training preparer requested the replacement. Stated reason: contractor consolidated its banking.');
+        return record('requested', 'Training preparer requested the replacement. Stated reason: contractor consolidated its banking.', {
+          reason: 'Contractor consolidated its banking.',
+        });
       }
       break;
     case 'confirm':

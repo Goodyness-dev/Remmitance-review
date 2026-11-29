@@ -4,18 +4,20 @@ import { ProjectApproval } from './ProjectApproval.jsx';
 import { ProjectHistory } from './ProjectHistory.jsx';
 import './project.css';
 
-const Replay = lazy(() => import('./Replay.jsx').then(module => ({ default: module.Replay })));
-const InterceptField = lazy(() => import('./InterceptField.jsx').then(module => ({ default: module.InterceptField })));
-const amount = '₦12,000,000';
+const RoadSection = lazy(() => import('./RoadSection.jsx'));
+const milestones = [
+  { reference: 'ROAD-01', name: 'Mobilisation', day: '07 November', amount: '₦4,000,000' },
+  { reference: 'ROAD-02', name: 'Drainage and grading', day: '22 November', amount: '₦12,000,000' },
+  { reference: 'ROAD-03', name: 'Final inspection', day: '30 November', amount: '₦8,000,000' },
+];
 const watTime = new Intl.DateTimeFormat('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' });
 const grouping = new Intl.NumberFormat('en-NG');
 function naira(amountKobo) {
   const kobo = BigInt(amountKobo);
   return '₦' + grouping.format(kobo / 100n) + '.' + (kobo % 100n).toString().padStart(2, '0');
 }
-const payment = { beneficiary: 'Kola Civil Works', reference: 'ROAD-02' };
 const actions = {
-  ready: ['swap', 'Try the account swap'],
+  ready: ['swap', 'Simulate an account change'],
   held: ['request', 'Open a documented change request'],
   requested: ['confirm', 'Confirm as the contractor'],
   confirmed: ['approve', 'Approve as the treasury reviewer'],
@@ -27,7 +29,7 @@ const actions = {
 };
 const statuses = {
   ready: 'Scheduled',
-  held: 'Payment on hold',
+  held: 'Payment held',
   requested: 'Awaiting contractor confirmation',
   confirmed: 'Awaiting independent approval',
   approved: 'Destination updated',
@@ -138,9 +140,28 @@ function ClaimedPayout({ payments }) {
   </form>;
 }
 
+function DianaValue({ label, value }) {
+  const [status, setStatus] = useState('');
+  return <div className="diana-value">
+    <strong>{label}</strong>
+    <code className="project-contract">{value}</code>
+    <button type="button" className="project-secondary" onClick={async () => {
+      try {
+        await navigator.clipboard.writeText(value);
+        setStatus('Copied');
+      } catch {
+        setStatus('Select the value to copy it manually.');
+      }
+    }}>Copy {label.toLowerCase()}</button>
+    <span role="status">{status}</span>
+  </div>;
+}
+
 export function Project() {
   const [state, dispatch] = useReducer(transition, initialScenario);
-  const [showComparison, setShowComparison] = useState(false);
+  const [selected, setSelected] = useState(1);
+  const [past, setPast] = useState(null);
+  const [section, setSection] = useState(false);
   const [chain, setChain] = useState(null);
   const [inbox, setInbox] = useState(null);
   const [action, label] = state.phase === 'held' && state.notifications.contractor === 'failed'
@@ -148,9 +169,13 @@ export function Project() {
     : state.phase === 'held' && state.notifications.treasury === 'delivered'
       ? ['acknowledge', 'Acknowledge as treasury reviewer']
       : actions[state.phase];
-  const reviewOpen = ['held', 'requested', 'confirmed'].includes(state.phase);
-  const settled = ['settled', 'closed'].includes(state.phase);
-  const mismatched = state.approved !== state.outgoing;
+  const snapshot = past === null ? state : state.snapshots[past];
+  const milestone = milestones[selected];
+  const incident = selected === 1;
+  const mismatch = incident && snapshot.approved !== snapshot.outgoing;
+  const status = incident ? statuses[snapshot.phase] :
+    selected === 0 || state.phase === 'closed' ? 'Settled in scenario' : 'Scheduled';
+  const proof = chain?.payments?.find(payment => payment.reference === milestone.reference);
 
   useEffect(() => {
     const storage = new AbortController();
@@ -181,94 +206,114 @@ export function Project() {
 
   function advance() {
     dispatch(action);
-    if (action === 'reset') setShowComparison(false);
+    if (action === 'swap') setSection(true);
+    if (action === 'reset') setSection(false);
   }
 
-  return <div className="project-app" data-held={mismatched}>
+  function selectMilestone(index) {
+    setSelected(index);
+    setPast(null);
+    setSection(index === 1 && state.approved !== state.outgoing);
+  }
+
+  function inspectEvent(index) {
+    setSelected(1);
+    setPast(index);
+    setSection(true);
+  }
+
+  function returnToReview() {
+    selectMilestone(1);
+    document.getElementById('payment-title').focus();
+  }
+
+  return <div className="project-app" data-held={mismatch}>
     <header className="project-header">
-      <a className="intercept-brand" href="/" aria-label="Remittance Review home"><span className="intercept-mark" aria-hidden="true" />Remittance Review</a>
-      <nav aria-label="Main navigation"><a href="#simulation">Simulation</a><a href="/desk">QoreX desk <span aria-hidden="true">↗</span></a></nav>
+      <a className="intercept-brand" href="/"><span className="intercept-mark" aria-hidden="true" />Remittance Review</a>
+      <nav aria-label="Main navigation"><a href="#diana">Diana evidence</a><a href="/desk">QoreX desk ↗</a></nav>
     </header>
     <main className="project-body">
-      <section className="intercept-hero" aria-labelledby="intercept-title">
-        <div className="intercept-intro">
-          <p className="project-eyebrow">PUBLIC FUNDS · PAYOUT SIMULATION</p>
-          <h1 id="intercept-title">Catch the switch <span>before payout.</span></h1>
-          <p className="intercept-copy">Someone changes a contractor’s bank account before a ₦12 million payment. See how the funder spots the switch and stops the payout.</p>
-          <div className="intercept-actions">
-            {state.phase === 'ready' ? <button type="button" onClick={() => {
-              advance();
-              requestAnimationFrame(() => document.getElementById('continue-review')?.focus({ preventScroll: true }));
-            }}>Try the account swap <span aria-hidden="true">↗</span></button> :
-              <a className="intercept-button" id="continue-review" href="#payment-title" onClick={() => document.getElementById('payment-title')?.focus()}>
-                {mismatched ? 'Inspect the held payment' : 'Continue the review'} <span aria-hidden="true">↓</span>
-              </a>}
-            <a href="#diana">View Diana proof</a>
-          </div>
-          <p className="intercept-note">Fictional payments · No wallet required</p>
-        </div>
-        <div className="intercept-visual">
-          <div className="intercept-grid" aria-hidden="true" />
-          <div className="intercept-fallback" aria-hidden="true" />
-          <div className="intercept-art" aria-hidden="true"><Suspense fallback={null}><InterceptField held={mismatched} /></Suspense></div>
-          <div className="intercept-visual-title"><span>DESTINATION CHECK · ROAD-02</span>
-            <strong aria-live="polite">{mismatched ? 'DESTINATION MISMATCH · HELD' : 'ACCOUNT MATCH'}</strong>
-          </div>
-          <div className="intercept-visual-reads" aria-live="polite">
-            <div><span>Approved account</span><strong>••{state.approved}</strong></div>
-            <div><span>Outgoing account</span><strong>••{state.outgoing}</strong></div>
-          </div>
-        </div>
+      <section className="road-heading" aria-labelledby="road-title">
+        <p className="project-eyebrow">Road works / Training case</p>
+        <h1 id="road-title">Market Road</h1>
+        <p>Kola Civil Works <span>·</span> {state.phase === 'closed' ? 'Project closed' : 'Project active'}</p>
       </section>
-      <a className="intercept-proof" id="diana" data-confirmed={chain?.status === 'confirmed'} href={chain?.status === 'confirmed' ? '#chain-title' : undefined}>
-        <span className="intercept-beacon" aria-hidden="true" />
-        <strong>Diana testnet</strong>
-        <span>{chain?.status === 'confirmed' ? `Block ${grouping.format(BigInt(chain.block))} · ${chain.payments.filter(item => item.certified).length} certified milestones` :
-          chain?.status === 'unavailable' ? 'Verification unavailable' :
-          chain?.status === 'unconfigured' ? 'Contract connection unconfigured' : 'Reading contract…'}</span>
-        <span className="intercept-proof-arrow" aria-hidden="true">↘</span>
-      </a>
-      <section className="intercept-project-heading" id="simulation" aria-labelledby="project-title">
-        <div><p className="project-eyebrow">MARKET ROAD</p><h2 id="project-title">Follow the payment.</h2></div>
-        <p className="project-subtitle">{payment.beneficiary} · {state.phase === 'closed' ? 'Project closed' : 'Project active'}</p>
-      </section>
-      <ol className="project-milestones" aria-label="Milestone payment timeline">
-        <li><small>07 November · ₦4,000,000</small><strong>Mobilisation</strong><span>Settled in scenario</span></li>
-        <li aria-current={settled ? undefined : 'step'}><small>22 November · {amount}</small><strong>Drainage and grading</strong><span>{statuses[state.phase]}</span></li>
-        <li><small>30 November · ₦8,000,000</small><strong>Final inspection</strong><span>{state.phase === 'closed' ? 'Settled in scenario' : 'Scheduled'}</span></li>
-      </ol>
-      <div className="project-grid">
-        <section className="project-card" aria-labelledby="payment-title">
-          <p className="project-eyebrow">MILESTONE ROAD-02</p>
-          <h2 id="payment-title" tabIndex={-1} aria-live="polite">{statuses[state.phase]}</h2>
-          <div className="project-amount">{amount}</div>
-          <p>{mismatched ? 'The outgoing file names a different account. The file editor is unknown.' :
-            state.phase === 'rejected' ? 'The old authorization was for version 1. The current instruction requires a fresh decision.' :
-            state.phase === 'closed' ? 'All milestone payments have been reconciled in the training scenario.' :
-            'The outgoing instruction matches the current destination.'}</p>
-          <dl className="project-accounts">
-            <div><dt>Approved · version {state.version}</dt><dd>••{state.approved}</dd></div>
-            <div><dt>Outgoing instruction</dt><dd>••{state.outgoing}</dd></div>
-          </dl>
-          <button type="button" onClick={advance}>{label}</button>
-          {state.alert && <button type="button" className="project-secondary" aria-expanded={showComparison} onClick={() => setShowComparison(!showComparison)}>{showComparison ? 'Hide 3D comparison' : 'Show original 3D comparison'}</button>}
-          {state.alert && showComparison && <Suspense fallback={<p>Loading 3D comparison…</p>}>
-            <p>Original discrepancy · approved ••4821 · outgoing ••9036</p>
-            <Replay step={1} approved={{ ...payment, account: '4821' }} outgoing={{ ...payment, account: '9036' }} approvedAmount={amount} outgoingAmount={amount} matches={false} />
-          </Suspense>}
+      <div className="road-layout">
+        <section className="project-card road-inspector" aria-labelledby="payment-title">
+        <p className="project-eyebrow">{milestone.reference} / {past === null ? 'Training case' : 'Historical record'}</p>
+        {past !== null && <p className="road-event">{state.events[past]}</p>}
+          <h2 id="payment-title" tabIndex={-1} aria-live="polite">{status}</h2>
+          <div className="project-amount">{milestone.amount}</div>
+          {incident && <>
+            <dl className="project-accounts" aria-live="polite">
+              <div><dt>Approved account <small>V{snapshot.version}</small></dt><dd>••{snapshot.approved}</dd></div>
+              <div><dt>Outgoing file</dt><dd>••{snapshot.outgoing}</dd></div>
+            </dl>
+            {mismatch && <p>The outgoing file names a different account. Editor unknown.</p>}
+            {snapshot.phase === 'rejected' && <p>Version 1 authorization has expired. Release requires a new decision for version 2.</p>}
+            {['settled', 'closed'].includes(snapshot.phase) && <p>Simulator receipt verified for {milestone.reference}.</p>}
+            {past === null ? <button type="button" onClick={advance}>{label}</button> :
+              <button type="button" onClick={returnToReview}>Return to current review</button>}
+          </>}
+          <a className="road-proof-link" href="#diana">Check Diana record ↘</a>
+          {incident && snapshot.notifications && <div className="road-notice">
+            <h3>Alert delivery</h3>
+            <p>First observed 11:47 WAT · Payment due 12:00 WAT</p>
+            <dl aria-label="Simulated alert delivery">
+              <dt>Treasury reviewer</dt><dd>{snapshot.notifications.treasury}</dd>
+              <dt>Enrolled contractor contact</dt><dd>{snapshot.notifications.contractor}</dd>
+            </dl>
+            {snapshot.reason && <p><strong>Training preparer</strong><br />Stated reason · {snapshot.reason}</p>}
+          </div>}
         </section>
-        <aside className="project-card" aria-labelledby="inbox-title">
-          <p className="project-eyebrow">FUNDER WORKSPACE</p>
-          <h2 id="inbox-title">Reviewer inbox</h2>
-          <div aria-live="polite">{state.alert ? <><strong>{reviewOpen ? 'Destination change · action required' : 'Destination change · reviewed'}</strong><p>{state.alert}</p><p>First observed 11:47 WAT · Payment due today at 12:00 WAT</p></> : <p>No alerts for this project.</p>}</div>
-          {state.notifications && <dl aria-label="Simulated alert delivery">
-            <dt>Treasury reviewer</dt><dd>{state.notifications.treasury}</dd>
-            <dt>Enrolled contractor contact</dt><dd>{state.notifications.contractor}</dd>
-          </dl>}
-          <h3>Payment history</h3>
-          <ol className="project-history">{state.events.map(event => <li key={event}>{event}</li>)}</ol>
-        </aside>
+        <div className="road-diagram">
+          <div className="road-figure" data-section={section}>
+            <div className="road-view-controls" aria-label="Road view">
+              <button type="button" aria-pressed={!section} onClick={() => setSection(false)}>Overview</button>
+              <button type="button" aria-pressed={section} onClick={() => setSection(true)}>Section</button>
+            </div>
+            <div className="road-flat" aria-hidden="true"><i /><i /><i /></div>
+            <div className="road-art" aria-hidden="true"><Suspense fallback={null}>
+              <RoadSection selected={selected} section={section} mismatch={mismatch} />
+            </Suspense></div>
+            <div className="road-caption"><span>{milestone.reference} / {milestone.name}</span><span>{section ? 'Payment record layers' : 'Illustrated project section'}</span></div>
+          </div>
+          <ol className="road-milestones" aria-label="Milestone payment timeline">
+            {milestones.map((item, index) => <li key={item.reference}>
+              <button type="button" aria-pressed={index === selected} onClick={() => selectMilestone(index)}>
+                <small>{item.day} <span>·</span> {item.amount}</small>
+                <strong>{item.name}</strong>
+                <small>{index === 1 ? statuses[state.phase] : index === 0 || state.phase === 'closed' ? 'Settled in scenario' : 'Scheduled'}</small>
+              </button>
+            </li>)}
+          </ol>
+        </div>
       </div>
+      {state.events.length > 0 && <section className="project-card road-history" aria-labelledby="scenario-history">
+        <p className="project-eyebrow">Training case / ROAD-02</p>
+        <h2 id="scenario-history">Payment history</h2>
+        <ol className="project-history">{state.events.map((event, index) => <li key={event}>
+          <button type="button" aria-pressed={past === index} onClick={() => {
+            inspectEvent(index);
+            document.getElementById('payment-title').focus();
+          }}>{event}</button>
+        </li>)}</ol>
+      </section>}
+      <section className="project-card road-evidence" id="diana" aria-labelledby="diana-title">
+        <p className="project-eyebrow">Live evidence / QoreChain testnet</p>
+        <h2 id="diana-title">Diana record · {milestone.reference}</h2>
+        {proof ? <>
+          <p>{proof.certified ? 'Certified milestone' : 'Certification pending'} · {proof.state} · Block {grouping.format(BigInt(chain.block))}</p>
+          <details className="project-approval">
+            <summary>Inspect contract and recorded commitments</summary>
+            <DianaValue label="Contract" value={chain.contract} />
+            {proof.certified && proof.certificate && <DianaValue label="Certification commitment" value={proof.certificate} />}
+            {BigInt(proof.instruction) !== 0n && <DianaValue label="Instruction commitment" value={proof.instruction} />}
+            {BigInt(proof.receipt) !== 0n && <DianaValue label="Receipt commitment" value={proof.receipt} />}
+          </details>
+        </> : <p role="status">{chain?.status === 'unavailable' ? 'Live Diana verification unavailable.' :
+          chain?.status === 'unconfigured' ? 'Diana contract connection unconfigured.' : 'Reading Diana contract…'}</p>}
+      </section>
       {chain?.status === 'confirmed' && <section className="project-card project-chain" aria-labelledby="chain-title">
         <p className="project-eyebrow">DIANA TESTNET · BLOCK {chain.block}</p>
         <h2 id="chain-title">Verified contract state</h2>
@@ -283,7 +328,6 @@ export function Project() {
         <ClaimedPayout payments={chain.payments} />
         <ProjectHistory />
       </section>}
-      {chain?.status === 'unavailable' && <p>Live Diana verification unavailable.</p>}
     </main>
   </div>;
 }
