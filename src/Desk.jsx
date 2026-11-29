@@ -88,7 +88,7 @@ export function App() {
     }
   }
 
-  return <><header className="mast"><div><span className="mark">R</span> Remittance Review</div><span>Training scenario · Diana testnet</span></header>
+  return <div className="intercept-desk"><header className="mast"><a className="intercept-brand" href="/"><span className="intercept-mark" aria-hidden="true" />Remittance Review</a><span>QoreX desk · Diana testnet</span></header>
     <main>
       <div className="context"><span>PUBLIC HOSPITAL · TREASURY DESK</span><label>Training role <select value={role} disabled={busy} onChange={event => setRole(event.target.value)}>{Object.entries(roles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div>
       {desk ? <>
@@ -145,5 +145,5 @@ export function App() {
           </section>
         </div>
       </> : <p role="status">{error || 'Opening the payment desk…'}</p>}
-    </main></>;
+    </main></div>;
 }

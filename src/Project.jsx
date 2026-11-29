@@ -5,6 +5,7 @@ import { ProjectHistory } from './ProjectHistory.jsx';
 import './project.css';
 
 const Replay = lazy(() => import('./Replay.jsx').then(module => ({ default: module.Replay })));
+const InterceptField = lazy(() => import('./InterceptField.jsx').then(module => ({ default: module.InterceptField })));
 const amount = '₦12,000,000';
 const watTime = new Intl.DateTimeFormat('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' });
 const grouping = new Intl.NumberFormat('en-NG');
@@ -183,12 +184,54 @@ export function Project() {
     if (action === 'reset') setShowComparison(false);
   }
 
-  return <div className="project-app">
-    <header className="project-header"><strong>Remittance Review</strong><a href="/desk">Open QoreX approval desk</a></header>
+  return <div className="project-app" data-held={mismatched}>
+    <header className="project-header">
+      <a className="intercept-brand" href="/" aria-label="Remittance Review home"><span className="intercept-mark" aria-hidden="true" />Remittance Review</a>
+      <nav aria-label="Main navigation"><a href="#simulation">Simulation</a><a href="/desk">QoreX desk <span aria-hidden="true">↗</span></a></nav>
+    </header>
     <main className="project-body">
-      <p className="project-eyebrow">TRAINING SCENARIO · FICTIONAL PAYMENTS</p>
-      <h1>Market Road rehabilitation</h1>
-      <p className="project-subtitle">{payment.beneficiary} · Three milestone payments · {state.phase === 'closed' ? 'Closed' : 'Active'}</p>
+      <section className="intercept-hero" aria-labelledby="intercept-title">
+        <div className="intercept-intro">
+          <p className="project-eyebrow">PUBLIC FUNDS · PAYOUT SIMULATION</p>
+          <h1 id="intercept-title">Catch the switch <span>before payout.</span></h1>
+          <p className="intercept-copy">Someone changes a contractor’s bank account before a ₦12 million payment. See how the funder spots the switch and stops the payout.</p>
+          <div className="intercept-actions">
+            {state.phase === 'ready' ? <button type="button" onClick={() => {
+              advance();
+              requestAnimationFrame(() => document.getElementById('continue-review')?.focus({ preventScroll: true }));
+            }}>Try the account swap <span aria-hidden="true">↗</span></button> :
+              <a className="intercept-button" id="continue-review" href="#payment-title" onClick={() => document.getElementById('payment-title')?.focus()}>
+                {mismatched ? 'Inspect the held payment' : 'Continue the review'} <span aria-hidden="true">↓</span>
+              </a>}
+            <a href="#diana">View Diana proof</a>
+          </div>
+          <p className="intercept-note">Fictional payments · No wallet required</p>
+        </div>
+        <div className="intercept-visual">
+          <div className="intercept-grid" aria-hidden="true" />
+          <div className="intercept-fallback" aria-hidden="true" />
+          <div className="intercept-art" aria-hidden="true"><Suspense fallback={null}><InterceptField held={mismatched} /></Suspense></div>
+          <div className="intercept-visual-title"><span>DESTINATION CHECK · ROAD-02</span>
+            <strong aria-live="polite">{mismatched ? 'DESTINATION MISMATCH · HELD' : 'ACCOUNT MATCH'}</strong>
+          </div>
+          <div className="intercept-visual-reads" aria-live="polite">
+            <div><span>Approved account</span><strong>••{state.approved}</strong></div>
+            <div><span>Outgoing account</span><strong>••{state.outgoing}</strong></div>
+          </div>
+        </div>
+      </section>
+      <a className="intercept-proof" id="diana" data-confirmed={chain?.status === 'confirmed'} href={chain?.status === 'confirmed' ? '#chain-title' : undefined}>
+        <span className="intercept-beacon" aria-hidden="true" />
+        <strong>Diana testnet</strong>
+        <span>{chain?.status === 'confirmed' ? `Block ${grouping.format(BigInt(chain.block))} · ${chain.payments.filter(item => item.certified).length} certified milestones` :
+          chain?.status === 'unavailable' ? 'Verification unavailable' :
+          chain?.status === 'unconfigured' ? 'Contract connection unconfigured' : 'Reading contract…'}</span>
+        <span className="intercept-proof-arrow" aria-hidden="true">↘</span>
+      </a>
+      <section className="intercept-project-heading" id="simulation" aria-labelledby="project-title">
+        <div><p className="project-eyebrow">MARKET ROAD</p><h2 id="project-title">Follow the payment.</h2></div>
+        <p className="project-subtitle">{payment.beneficiary} · {state.phase === 'closed' ? 'Project closed' : 'Project active'}</p>
+      </section>
       <ol className="project-milestones" aria-label="Milestone payment timeline">
         <li><small>07 November · ₦4,000,000</small><strong>Mobilisation</strong><span>Settled in scenario</span></li>
         <li aria-current={settled ? undefined : 'step'}><small>22 November · {amount}</small><strong>Drainage and grading</strong><span>{statuses[state.phase]}</span></li>
@@ -197,7 +240,7 @@ export function Project() {
       <div className="project-grid">
         <section className="project-card" aria-labelledby="payment-title">
           <p className="project-eyebrow">MILESTONE ROAD-02</p>
-          <h2 id="payment-title">{statuses[state.phase]}</h2>
+          <h2 id="payment-title" tabIndex={-1} aria-live="polite">{statuses[state.phase]}</h2>
           <div className="project-amount">{amount}</div>
           <p>{mismatched ? 'The outgoing file names a different account. The file editor is unknown.' :
             state.phase === 'rejected' ? 'The old authorization was for version 1. The current instruction requires a fresh decision.' :
